@@ -1,0 +1,25 @@
+[package]
+name = "resubsync"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT"
+repository = "https://github.com/Rasilica/resubsync"
+description = "Snap out-of-sync subtitles to the speech in a video. One small program, no Python."
+keywords = ["subtitles", "srt", "sync", "jellyfin", "video"]
+categories = ["command-line-utilities", "multimedia::video"]
+exclude = ["/bench", "/tests"]
+
+[dependencies]
+earshot = "2"
+filmcraft-ac3 = "0.9"
+realfft = "3"
+symphonia = { version = "0.6", features = ["aac", "alac", "isomp4", "mkv", "mpa"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+# Independent of the ff workspace in the parent directory.
+[workspace]
