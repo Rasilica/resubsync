@@ -141,6 +141,11 @@ The exit code is 0 when every subtitle is in sync, 1 when any was left out and 2
 The idea of matching speech activity with an FFT comes from
 [ffsubsync](https://github.com/smacke/ffsubsync), which has more options and is well worth a look.
 
+## Made with AI
+
+Claude, an AI model by Anthropic, wrote the code, the tests and this README. A person chose the
+direction and approved what was published. The numbers above were measured, not estimated.
+
 ## License
 
 [MIT](LICENSE). The audio decoders of [Symphonia](https://github.com/pdeljanov/Symphonia) are under
