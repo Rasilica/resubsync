@@ -1,5 +1,7 @@
 # resubsync
 
+English | [한국어](docs/README.ko.md) | [日本語](docs/README.ja.md) | [简体中文](docs/README.zh-CN.md) | [Español](docs/README.es.md)
+
 Fix out-of-sync subtitles. resubsync listens for speech in the video and moves the subtitles to
 match it, for one file or a whole library.
 
