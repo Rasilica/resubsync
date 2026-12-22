@@ -9,6 +9,8 @@ env:
   # Links the static Linux programs without a C toolchain.
   CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
   CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+  # Runs on Windows without the Visual C++ runtime installed.
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS: -C target-feature=+crt-static
 jobs:
   build:
     strategy:
