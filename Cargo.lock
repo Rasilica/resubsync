@@ -123,6 +123,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cab834c73d247e67f4fae452806d17d3c7501756d98c8808d7c9c7aa7d18f973"
 
 [[package]]
+name = "resubsync"
+version = "0.1.0"
+dependencies = [
+ "earshot",
+ "filmcraft-ac3",
+ "realfft",
+ "symphonia",
+]
+
+[[package]]
 name = "rustfft"
 version = "6.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -147,16 +157,6 @@ name = "strength_reduce"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fe895eb47f22e2ddd4dabc02bce419d2e643c8e3b585c78158b349195bc24d82"
-
-[[package]]
-name = "resubsync"
-version = "0.1.0"
-dependencies = [
- "earshot",
- "filmcraft-ac3",
- "realfft",
- "symphonia",
-]
 
 [[package]]
 name = "symphonia"

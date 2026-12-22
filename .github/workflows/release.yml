@@ -32,6 +32,10 @@ jobs:
         run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - run: cargo test --release --locked
       - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Try the program
+        # The Intel program cannot be relied on to run on Apple silicon.
+        if: matrix.target != 'x86_64-apple-darwin'
+        run: target/${{ matrix.target }}/release/resubsync --dry-run tests/data/tears-of-steel.m4a tests/data/tears-of-steel.srt
       - name: Collect the licenses of dependencies
         run: |
           cargo vendor --locked vendored > /dev/null

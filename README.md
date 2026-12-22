@@ -3,11 +3,11 @@
 Fix out-of-sync subtitles. resubsync listens for speech in the video and moves the subtitles to
 match it, for one file or a whole library.
 
-```console
-$ resubsync movie.mkv movie.srt
-movie.srt: shifted -7.20 s -> movie.synced.srt
+![Subtitles that are seven seconds late slide under the speech they belong to](docs/demo.gif)
 
-$ resubsync --in-place ~/Videos
+```console
+$ resubsync movie.mkv movie.srt     # writes movie.synced.srt
+$ resubsync --in-place ~/Videos     # a whole library, keeping the originals as .bak
 ```
 
 - **Fast.** About a second for a two-hour film.
@@ -65,8 +65,19 @@ Please try your own videos with [`bench/compare.py`](bench/compare.py) and repor
 
 ## Install
 
-Download a program for Linux, macOS or Windows from [Releases](../../releases), or build it with
-Rust 1.95 or newer:
+Download the program for your system, unpack it and run it in a terminal:
+
+- Mac: [Apple silicon](https://github.com/Rasilica/resubsync/releases/latest/download/resubsync-aarch64-apple-darwin.tar.gz),
+  [Intel](https://github.com/Rasilica/resubsync/releases/latest/download/resubsync-x86_64-apple-darwin.tar.gz)
+- Windows: [x86-64](https://github.com/Rasilica/resubsync/releases/latest/download/resubsync-x86_64-pc-windows-msvc.zip)
+- Linux: [x86-64](https://github.com/Rasilica/resubsync/releases/latest/download/resubsync-x86_64-unknown-linux-musl.tar.gz),
+  [ARM64](https://github.com/Rasilica/resubsync/releases/latest/download/resubsync-aarch64-unknown-linux-musl.tar.gz)
+
+The programs are not signed, so the system may stop them at first. On a Mac, run
+`xattr -d com.apple.quarantine resubsync` in the unpacked folder. On Windows, choose *More info* and
+*Run anyway*.
+
+Or build it with Rust 1.95 or newer:
 
 ```sh
 cargo install --git https://github.com/Rasilica/resubsync
@@ -133,5 +144,5 @@ The idea of matching speech activity with an FFT comes from
 ## License
 
 [MIT](LICENSE). The audio decoders of [Symphonia](https://github.com/pdeljanov/Symphonia) are under
-MPL-2.0. The test clip in `tests/data` is from *Tears of Steel*, (CC) Blender Foundation,
-mango.blender.org, under CC BY 3.0.
+MPL-2.0. The demo and the test clip in `tests/data` are from *Tears of Steel*, (CC) Blender
+Foundation, mango.blender.org, under CC BY 3.0.
