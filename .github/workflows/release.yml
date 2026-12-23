@@ -37,7 +37,10 @@ jobs:
       - name: Try the program
         # The Intel program cannot be relied on to run on Apple silicon.
         if: matrix.target != 'x86_64-apple-darwin'
-        run: target/${{ matrix.target }}/release/resubsync --dry-run tests/data/tears-of-steel.m4a tests/data/tears-of-steel.srt
+        run: |
+          for clip in m4a webm; do
+            target/${{ matrix.target }}/release/resubsync --dry-run tests/data/tears-of-steel.$clip tests/data/tears-of-steel.srt
+          done
       - name: Collect the licenses of dependencies
         run: |
           cargo vendor --locked vendored > /dev/null
