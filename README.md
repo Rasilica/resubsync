@@ -107,8 +107,8 @@ The exit code is 0 when every subtitle is in sync, 1 when any was left out and 2
 | | |
 |---|---|
 | Subtitles | SRT, WebVTT, ASS, SSA, SMI (SAMI, since 0.2.0). Only the times change. UTF-16 is written as UTF-8. |
-| Built in | MKV, WebM, MP4 and MOV with AAC, AC-3, E-AC-3, MP3, FLAC, Vorbis, ALAC or PCM |
-| With FFmpeg installed | DTS, TrueHD, Opus, AVI, TS and whatever else it reads |
+| Built in | MKV, WebM, MP4 and MOV with AAC, Opus, AC-3, E-AC-3, MP3, FLAC, Vorbis, ALAC or PCM |
+| With FFmpeg installed | DTS, TrueHD, AVI, TS, WebM with chapters and whatever else it reads |
 
 ## Limits
 
@@ -150,6 +150,6 @@ direction and approved what was published. The numbers above were measured, not 
 
 ## License
 
-[MIT](LICENSE). The audio decoders of [Symphonia](https://github.com/pdeljanov/Symphonia) are under
-MPL-2.0. The demo and the test clip in `tests/data` are from *Tears of Steel*, (CC) Blender
+[MIT](LICENSE). The audio decoders of [Symphonia](https://github.com/pdeljanov/Symphonia) and
+[symphonia-opus](https://github.com/jiztastamablastamarang/symphonia-opus) are under MPL-2.0. The demo and the test clip in `tests/data` are from *Tears of Steel*, (CC) Blender
 Foundation, mango.blender.org, under CC BY 3.0.

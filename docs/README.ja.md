@@ -74,8 +74,8 @@ resubsync [オプション] フォルダー...
 | | |
 |---|---|
 | 字幕 | SRT、WebVTT、ASS、SSA、SMI(SAMI、0.2.0 以降)。変更するのは時刻だけです。UTF-16 は UTF-8 で保存します。 |
-| そのまま対応 | AAC、AC-3、E-AC-3、MP3、FLAC、Vorbis、ALAC、PCM の音声を含む MKV、WebM、MP4、MOV |
-| FFmpeg があれば対応 | DTS、TrueHD、Opus、AVI、TS など、FFmpeg が読める形式 |
+| そのまま対応 | AAC、Opus、AC-3、E-AC-3、MP3、FLAC、Vorbis、ALAC、PCM の音声を含む MKV、WebM、MP4、MOV |
+| FFmpeg があれば対応 | DTS、TrueHD、AVI、TS、チャプター付きの WebM など、FFmpeg が読める形式 |
 
 ## 制限
 
@@ -95,4 +95,4 @@ resubsync [オプション] フォルダー...
 
 ## ライセンス
 
-[MIT](../LICENSE)。音声デコーダーの [Symphonia](https://github.com/pdeljanov/Symphonia) は MPL-2.0 です。デモには *Tears of Steel* を使用しています。(CC) Blender Foundation、mango.blender.org、CC BY 3.0。
+[MIT](../LICENSE)。音声デコーダーの [Symphonia](https://github.com/pdeljanov/Symphonia) と [symphonia-opus](https://github.com/jiztastamablastamarang/symphonia-opus) は MPL-2.0 です。デモには *Tears of Steel* を使用しています。(CC) Blender Foundation、mango.blender.org、CC BY 3.0。

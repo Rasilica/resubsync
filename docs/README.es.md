@@ -74,8 +74,8 @@ El código de salida es 0 si todos los subtítulos están sincronizados, 1 si al
 | | |
 |---|---|
 | Subtítulos | SRT, WebVTT, ASS, SSA y SMI (SAMI, desde la 0.2.0). Solo cambian los tiempos. UTF-16 se guarda como UTF-8. |
-| Sin instalar nada más | MKV, WebM, MP4 y MOV con AAC, AC-3, E-AC-3, MP3, FLAC, Vorbis, ALAC o PCM |
-| Con FFmpeg instalado | DTS, TrueHD, Opus, AVI, TS y cualquier otro formato que lea FFmpeg |
+| Sin instalar nada más | MKV, WebM, MP4 y MOV con AAC, Opus, AC-3, E-AC-3, MP3, FLAC, Vorbis, ALAC o PCM |
+| Con FFmpeg instalado | DTS, TrueHD, AVI, TS, WebM con capítulos y cualquier otro formato que lea FFmpeg |
 
 ## Límites
 
@@ -95,4 +95,4 @@ Claude, un modelo de IA de Anthropic, escribió el código, las pruebas, el READ
 
 ## Licencia
 
-[MIT](../LICENSE). Los decodificadores de audio de [Symphonia](https://github.com/pdeljanov/Symphonia) usan la licencia MPL-2.0. La demostración utiliza *Tears of Steel*, (CC) Blender Foundation, mango.blender.org, CC BY 3.0.
+[MIT](../LICENSE). Los decodificadores de audio de [Symphonia](https://github.com/pdeljanov/Symphonia) y [symphonia-opus](https://github.com/jiztastamablastamarang/symphonia-opus) usan la licencia MPL-2.0. La demostración utiliza *Tears of Steel*, (CC) Blender Foundation, mango.blender.org, CC BY 3.0.

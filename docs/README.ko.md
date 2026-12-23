@@ -74,8 +74,8 @@ resubsync [옵션] 폴더...
 | | |
 |---|---|
 | 자막 | SRT, WebVTT, ASS, SSA, SMI(SAMI, 0.2.0부터). 시각만 바꿉니다. UTF-16 자막은 UTF-8로 저장합니다. |
-| 바로 지원 | AAC, AC-3, E-AC-3, MP3, FLAC, Vorbis, ALAC, PCM 음성이 든 MKV, WebM, MP4, MOV |
-| FFmpeg가 있으면 지원 | DTS, TrueHD, Opus, AVI, TS 등 FFmpeg가 읽는 형식 |
+| 바로 지원 | AAC, Opus, AC-3, E-AC-3, MP3, FLAC, Vorbis, ALAC, PCM 음성이 든 MKV, WebM, MP4, MOV |
+| FFmpeg가 있으면 지원 | DTS, TrueHD, AVI, TS, 챕터가 있는 WebM 등 FFmpeg가 읽는 형식 |
 
 ## 한계
 
@@ -95,4 +95,4 @@ Anthropic의 AI 모델인 Claude가 코드와 테스트, README와 이 번역을
 
 ## 라이선스
 
-[MIT](../LICENSE). 음성 디코더인 [Symphonia](https://github.com/pdeljanov/Symphonia)는 MPL-2.0을 따릅니다. 시연 영상은 *Tears of Steel*로 만들었습니다. (CC) Blender Foundation, mango.blender.org, CC BY 3.0.
+[MIT](../LICENSE). 음성 디코더인 [Symphonia](https://github.com/pdeljanov/Symphonia)와 [symphonia-opus](https://github.com/jiztastamablastamarang/symphonia-opus)는 MPL-2.0을 따릅니다. 시연 영상은 *Tears of Steel*로 만들었습니다. (CC) Blender Foundation, mango.blender.org, CC BY 3.0.

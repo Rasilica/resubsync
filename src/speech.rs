@@ -10,13 +10,14 @@ use std::{
 use symphonia::core::{
     codecs::audio::{
         AudioCodecParameters, AudioDecoder,
-        well_known::{CODEC_ID_AAC, CODEC_ID_AC3, CODEC_ID_EAC3},
+        well_known::{CODEC_ID_AAC, CODEC_ID_AC3, CODEC_ID_EAC3, CODEC_ID_OPUS},
     },
     formats::{FormatReader, SeekMode, SeekTo, Track, TrackType, probe::Hint},
     io::MediaSourceStream,
     packet::Packet,
     units::{Time, TimeBase},
 };
+use symphonia_opus::OpusDecoder;
 
 /// Input rate and samples per score of the voice detector. Their quotient is [`STEP`].
 const RATE: u32 = 16_000;
@@ -188,6 +189,10 @@ impl Decoder {
         if [CODEC_ID_AC3, CODEC_ID_EAC3].contains(&params.codec) {
             return Ok(Self::Dolby(Box::new(filmcraft_ac3::Decoder::new())));
         }
+        if params.codec == CODEC_ID_OPUS {
+            let decoder = OpusDecoder::try_new(params, &Default::default());
+            return Ok(Self::Symphonia(Box::new(decoder.map_err(|e| e.to_string())?)));
+        }
         let decoder = symphonia::default::get_codecs()
             .make_audio_decoder(&without_sbr(params), &Default::default())
             .map_err(|_| "unsupported audio codec")?;
@@ -205,9 +210,18 @@ impl Decoder {
     fn decode(&mut self, packet: &Packet, mut emit: impl FnMut(u32, &[f32])) {
         match self {
             Self::Symphonia(decoder) => {
+                let is_opus = decoder.codec_params().codec == CODEC_ID_OPUS;
                 let Ok(buffer) = decoder.decode(packet) else { return };
                 let mut planes: Vec<Vec<f32>> = Vec::new();
                 buffer.copy_to_vecs_planar(&mut planes);
+                let count = planes.len();
+                // Opus stores the centre second and the bass last.
+                if is_opus && count > 2 {
+                    planes.swap(1, 2);
+                }
+                if is_opus && count > 5 {
+                    planes.swap(3, count - 1);
+                }
                 emit(buffer.spec().rate(), &mono(&planes));
             }
             Self::Dolby(decoder) => {

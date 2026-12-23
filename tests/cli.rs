@@ -6,6 +6,8 @@ use std::{
 };
 
 const AUDIO: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/tears-of-steel.m4a");
+/// The same sound as Opus.
+const OPUS: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/tears-of-steel.webm");
 const SUBTITLE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/tears-of-steel.srt");
 
 /// A new empty folder for one test.
@@ -16,9 +18,10 @@ fn folder(name: &str) -> PathBuf {
     path
 }
 
+/// Runs the program where it cannot find FFmpeg.
 fn run(args: &[&dyn AsRef<Path>]) -> Output {
     let args = args.iter().map(|a| a.as_ref());
-    Command::new(env!("CARGO_BIN_EXE_resubsync")).args(args).output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_resubsync")).args(args).env("PATH", "").output().unwrap()
 }
 
 /// Start of every cue in seconds.
@@ -63,9 +66,12 @@ fn syncs_to_speech() {
     let folder = folder("speech");
     let (late, fixed) = (folder.join("late.srt"), folder.join("fixed.srt"));
     write_late(&late, 7.3);
-    let output = run(&[&AUDIO, &late, &"-o", &fixed]);
-    assert!(output.status.success(), "{output:?}");
-    assert_in_sync(&fixed);
+    for video in [AUDIO, OPUS] {
+        let output = run(&[&video, &late, &"-o", &fixed]);
+        assert!(output.status.success(), "{output:?}");
+        assert_in_sync(&fixed);
+        fs::remove_file(&fixed).unwrap();
+    }
 }
 
 #[test]
