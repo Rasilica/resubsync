@@ -69,6 +69,29 @@ fn syncs_to_speech() {
 }
 
 #[test]
+fn syncs_smi_to_speech() {
+    let folder = folder("smi");
+    let (late, fixed) = (folder.join("late.smi"), folder.join("late.synced.smi"));
+    let sync = |s: &f64| {
+        let ms = (s * 1000.).round() as u64 + 7300;
+        format!(
+            "<SYNC Start={ms}><P Class=KRCC>Line<SYNC Start={}><P Class=KRCC>&nbsp;\n",
+            ms + 1900
+        )
+    };
+    let truth = starts(Path::new(SUBTITLE));
+    fs::write(&late, truth.iter().map(sync).collect::<String>()).unwrap();
+    let output = run(&[&AUDIO, &late]);
+    assert!(output.status.success(), "{output:?}");
+    let text = fs::read_to_string(&fixed).unwrap();
+    let times = text.lines().map(|line| line[12..line.find('>').unwrap()].parse::<f64>().unwrap());
+    assert_eq!(times.clone().count(), truth.len());
+    for (a, b) in times.zip(&truth) {
+        assert!((a / 1000. - b).abs() < 0.3, "{a} {b}");
+    }
+}
+
+#[test]
 fn follows_a_scene_missing_from_the_subtitle() {
     let folder = folder("cut");
     let (cut, fixed) = (folder.join("cut.srt"), folder.join("fixed.srt"));

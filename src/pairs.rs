@@ -6,7 +6,7 @@ use std::{
 };
 
 const VIDEOS: [&str; 9] = ["mkv", "mp4", "m4v", "mov", "webm", "avi", "ts", "m2ts", "wmv"];
-const SUBTITLES: [&str; 4] = ["srt", "vtt", "ass", "ssa"];
+const SUBTITLES: [&str; 6] = ["srt", "vtt", "ass", "ssa", "smi", "sami"];
 /// Marks files this program wrote, which are never inputs.
 pub const SYNCED: &str = "synced";
 

@@ -73,7 +73,7 @@ resubsync [オプション] フォルダー...
 
 | | |
 |---|---|
-| 字幕 | SRT、WebVTT、ASS、SSA。変更するのは時刻だけです。UTF-16 は UTF-8 で保存します。 |
+| 字幕 | SRT、WebVTT、ASS、SSA、SMI(SAMI、0.2.0 以降)。変更するのは時刻だけです。UTF-16 は UTF-8 で保存します。 |
 | そのまま対応 | AAC、AC-3、E-AC-3、MP3、FLAC、Vorbis、ALAC、PCM の音声を含む MKV、WebM、MP4、MOV |
 | FFmpeg があれば対応 | DTS、TrueHD、Opus、AVI、TS など、FFmpeg が読める形式 |
 

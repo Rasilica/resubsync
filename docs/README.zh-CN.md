@@ -73,7 +73,7 @@ resubsync [选项] 文件夹...
 
 | | |
 |---|---|
-| 字幕 | SRT、WebVTT、ASS、SSA。只修改时间。UTF-16 会保存为 UTF-8。 |
+| 字幕 | SRT、WebVTT、ASS、SSA、SMI(SAMI,0.2.0 起)。只修改时间。UTF-16 会保存为 UTF-8。 |
 | 直接支持 | 包含 AAC、AC-3、E-AC-3、MP3、FLAC、Vorbis、ALAC 或 PCM 音频的 MKV、WebM、MP4 和 MOV |
 | 安装 FFmpeg 后支持 | DTS、TrueHD、Opus、AVI、TS，以及 FFmpeg 能读取的其他格式 |
 

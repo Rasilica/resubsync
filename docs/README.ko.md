@@ -73,11 +73,9 @@ resubsync [옵션] 폴더...
 
 | | |
 |---|---|
-| 자막 | SRT, WebVTT, ASS, SSA. 시각만 바꿉니다. UTF-16 자막은 UTF-8로 저장합니다. |
+| 자막 | SRT, WebVTT, ASS, SSA, SMI(SAMI, 0.2.0부터). 시각만 바꿉니다. UTF-16 자막은 UTF-8로 저장합니다. |
 | 바로 지원 | AAC, AC-3, E-AC-3, MP3, FLAC, Vorbis, ALAC, PCM 음성이 든 MKV, WebM, MP4, MOV |
 | FFmpeg가 있으면 지원 | DTS, TrueHD, Opus, AVI, TS 등 FFmpeg가 읽는 형식 |
-
-SMI(SAMI) 자막은 아직 지원하지 않으므로 SRT로 변환한 뒤 사용해 주세요.
 
 ## 한계
 
