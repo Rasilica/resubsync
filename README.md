@@ -7,6 +7,11 @@ match it, for one file or a whole library.
 
 ![Subtitles that are seven seconds late slide under the speech they belong to](docs/demo.gif)
 
+**[Try it in your browser](https://rasilica.github.io/resubsync/)**, with nothing to install. The page reads the video on
+your own device and uploads nothing.
+
+Or as a program, for whole folders and scripts:
+
 ```console
 $ resubsync movie.mkv movie.srt     # writes movie.synced.srt
 $ resubsync --in-place ~/Videos     # a whole library, keeping the originals as .bak
@@ -110,6 +115,8 @@ The exit code is 0 when every subtitle is in sync, 1 when any was left out and 2
 | Built in | MKV, WebM, MP4 and MOV with AAC, Opus, AC-3, E-AC-3, MP3, FLAC, Vorbis, ALAC or PCM |
 | With FFmpeg installed | DTS, TrueHD, AVI, TS, WebM with chapters and whatever else it reads |
 
+The web page takes one video and one subtitle at a time and reads only the built-in formats.
+
 ## Limits
 
 - One speed for the whole file, and one of the usual frame rates.
@@ -142,6 +149,17 @@ The exit code is 0 when every subtitle is in sync, 1 when any was left out and 2
 
 The idea of matching speech activity with an FFT comes from
 [ffsubsync](https://github.com/smacke/ffsubsync), which has more options and is well worth a look.
+
+## The web page
+
+[`web`](web) holds the page. It runs the same code as the program, compiled to WebAssembly, and its
+security policy keeps the browser from sending anything to another server. To run it yourself:
+
+```sh
+rustup target add wasm32-unknown-unknown
+sh web/build.sh
+python3 -m http.server --directory web
+```
 
 ## Made with AI
 

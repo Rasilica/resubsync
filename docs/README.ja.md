@@ -6,6 +6,10 @@
 
 ![7秒遅れた字幕が、対応するセリフの下へ移動する様子](demo.gif)
 
+**[ブラウザーで今すぐ使う](https://rasilica.github.io/resubsync/)**（ページは英語と韓国語）。インストールは不要です。動画はお使いの端末の中だけで読み込まれ、どこにもアップロードされません。
+
+フォルダー全体の処理やスクリプトには、プログラムを使います。
+
 ```console
 $ resubsync movie.mkv movie.srt     # movie.synced.srt に保存
 $ resubsync --in-place ~/Videos     # フォルダー全体を処理し、元の字幕は .bak として残す
@@ -76,6 +80,8 @@ resubsync [オプション] フォルダー...
 | 字幕 | SRT、WebVTT、ASS、SSA、SMI(SAMI、0.2.0 以降)。変更するのは時刻だけです。UTF-16 は UTF-8 で保存します。 |
 | そのまま対応 | AAC、Opus、AC-3、E-AC-3、MP3、FLAC、Vorbis、ALAC、PCM の音声を含む MKV、WebM、MP4、MOV |
 | FFmpeg があれば対応 | DTS、TrueHD、AVI、TS、チャプター付きの WebM など、FFmpeg が読める形式 |
+
+ウェブページで扱えるのは一度に動画1つと字幕1つで、FFmpeg が必要な形式は読めません。
 
 ## 制限
 

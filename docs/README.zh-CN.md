@@ -6,6 +6,10 @@
 
 ![晚了 7 秒的字幕移动到对应的台词下方](demo.gif)
 
+**[直接在浏览器中使用](https://rasilica.github.io/resubsync/)**（页面为英语和韩语），无需安装。视频只在您自己的设备上读取，不会上传到任何地方。
+
+如需处理整个文件夹或在脚本中使用，请使用程序：
+
 ```console
 $ resubsync movie.mkv movie.srt     # 保存为 movie.synced.srt
 $ resubsync --in-place ~/Videos     # 处理整个文件夹，原字幕保留为 .bak
@@ -76,6 +80,8 @@ resubsync [选项] 文件夹...
 | 字幕 | SRT、WebVTT、ASS、SSA、SMI(SAMI,0.2.0 起)。只修改时间。UTF-16 会保存为 UTF-8。 |
 | 直接支持 | 包含 AAC、Opus、AC-3、E-AC-3、MP3、FLAC、Vorbis、ALAC 或 PCM 音频的 MKV、WebM、MP4 和 MOV |
 | 安装 FFmpeg 后支持 | DTS、TrueHD、AVI、TS、带章节的 WebM，以及 FFmpeg 能读取的其他格式 |
+
+网页每次只能处理一个视频和一个字幕，并且无法读取需要 FFmpeg 的格式。
 
 ## 局限
 

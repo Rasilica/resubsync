@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Lets the browser itself guarantee that no file can be sent anywhere. -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="referrer" content="no-referrer" />
+    <title>resubsync</title>
+    <meta name="description" content="Fix out-of-sync subtitles in your browser. Nothing is uploaded." />
+    <meta name="theme-color" content="#123047" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23123047'/%3E%3Cpath d='M5 13q3-8 6 0t6 0 6 0 4 0' stroke='%23a9c8d8' stroke-width='3' fill='none'/%3E%3Crect x='5' y='20' width='22' height='5' rx='1.5' fill='%23ffd23f'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <span class="name">resubsync</span>
+      <nav>
+        <a id="language" href="?lang=ko" hreflang="ko" lang="ko">한국어</a>
+        <a href="https://github.com/Rasilica/resubsync">GitHub</a>
+      </nav>
+    </header>
+
+    <main>
+      <div class="intro">
+        <h1 data-text="title">Subtitles, back on the voices</h1>
+        <p data-text="lead">
+          Add a video and its subtitle, and get the subtitle back in sync. Both files stay on this
+          device.
+        </p>
+      </div>
+
+      <section id="film" aria-labelledby="status">
+        <div class="strip">
+          <canvas id="strip" role="img"></canvas>
+          <span class="lane voice" data-text="voice" aria-hidden="true">Voices</span>
+          <span class="lane cues" data-text="cues" aria-hidden="true">Subtitles</span>
+          <span class="caption" id="caption"></span>
+        </div>
+        <label id="seek" hidden>
+          <span data-text="seek">Look at another part</span>
+          <input type="range" min="0" step="1" />
+        </label>
+        <div class="desk">
+          <div role="status">
+            <p id="status"></p>
+            <ul id="details"></ul>
+          </div>
+          <div class="actions">
+            <a id="save" class="button" hidden data-text="save">Save the subtitle</a>
+            <button id="compare" class="button" type="button" aria-pressed="false" hidden data-text="compare">
+              Show how it was
+            </button>
+            <button id="choose" class="button next" type="button">Choose a video and a subtitle</button>
+          </div>
+          <input id="files" type="file" multiple hidden />
+        </div>
+        <noscript>This page needs JavaScript.</noscript>
+      </section>
+
+      <dl class="facts" id="facts"></dl>
+    </main>
+
+    <footer>
+      <p>
+        <span data-text="made">Written by Claude, an AI model, and directed by a person.</span>
+        <a href="https://github.com/Rasilica/resubsync/blob/main/LICENSE">MIT</a>
+        <a href="THIRD-PARTY.txt" data-text="licenses">Licenses of the parts used</a>
+      </p>
+      <p data-text="credit">The example is from Tears of Steel, (CC) Blender Foundation.</p>
+    </footer>
+  </body>
+</html>

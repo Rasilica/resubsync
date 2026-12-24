@@ -1,1 +1,4 @@
 /target/
+# Made by web/build.sh
+/web/resubsync.wasm
+/web/THIRD-PARTY.txt

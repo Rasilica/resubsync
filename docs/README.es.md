@@ -6,6 +6,10 @@ Corrige subtítulos desincronizados. resubsync detecta cuándo habla alguien en 
 
 ![Unos subtítulos con siete segundos de retraso se colocan bajo el diálogo que les corresponde](demo.gif)
 
+**[Úsalo en el navegador](https://rasilica.github.io/resubsync/)** (en inglés o coreano), sin instalar nada. La página lee el vídeo en tu propio dispositivo y no sube nada.
+
+O como programa, para carpetas enteras y scripts:
+
 ```console
 $ resubsync movie.mkv movie.srt     # guarda movie.synced.srt
 $ resubsync --in-place ~/Videos     # una carpeta entera; los originales quedan como .bak
@@ -76,6 +80,8 @@ El código de salida es 0 si todos los subtítulos están sincronizados, 1 si al
 | Subtítulos | SRT, WebVTT, ASS, SSA y SMI (SAMI, desde la 0.2.0). Solo cambian los tiempos. UTF-16 se guarda como UTF-8. |
 | Sin instalar nada más | MKV, WebM, MP4 y MOV con AAC, Opus, AC-3, E-AC-3, MP3, FLAC, Vorbis, ALAC o PCM |
 | Con FFmpeg instalado | DTS, TrueHD, AVI, TS, WebM con capítulos y cualquier otro formato que lea FFmpeg |
+
+La página web admite un vídeo y un subtítulo a la vez, y no lee los formatos que necesitan FFmpeg.
 
 ## Límites
 

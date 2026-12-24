@@ -6,6 +6,10 @@
 
 ![7초 늦은 자막이 해당하는 대사 아래로 이동하는 모습](demo.gif)
 
+**[브라우저에서 바로 사용하기](https://rasilica.github.io/resubsync/?lang=ko)**: 설치할 것이 없습니다. 영상은 사용하는 기기 안에서만 읽고 어디에도 올리지 않습니다.
+
+폴더 전체를 처리하거나 스크립트에서 쓰려면 프로그램을 사용합니다.
+
 ```console
 $ resubsync movie.mkv movie.srt     # movie.synced.srt로 저장
 $ resubsync --in-place ~/Videos     # 폴더 전체를 처리하고 원본은 .bak으로 보관
@@ -76,6 +80,8 @@ resubsync [옵션] 폴더...
 | 자막 | SRT, WebVTT, ASS, SSA, SMI(SAMI, 0.2.0부터). 시각만 바꿉니다. UTF-16 자막은 UTF-8로 저장합니다. |
 | 바로 지원 | AAC, Opus, AC-3, E-AC-3, MP3, FLAC, Vorbis, ALAC, PCM 음성이 든 MKV, WebM, MP4, MOV |
 | FFmpeg가 있으면 지원 | DTS, TrueHD, AVI, TS, 챕터가 있는 WebM 등 FFmpeg가 읽는 형식 |
+
+웹 페이지는 영상과 자막을 한 번에 하나씩만 받으며, FFmpeg가 필요한 형식은 읽지 못합니다.
 
 ## 한계
 
