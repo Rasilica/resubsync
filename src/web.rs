@@ -3,11 +3,13 @@
 use crate::{
     align::{self, Fit},
     cues::Subtitles,
+    pairs,
     speech::{Run, Source, Speech},
 };
 use std::{
     cell::RefCell,
     io::{self, Read, Seek, SeekFrom},
+    path::PathBuf,
 };
 use symphonia::core::io::MediaSource;
 
@@ -95,6 +97,20 @@ extern "C" fn output() -> *const u8 {
 #[unsafe(no_mangle)]
 extern "C" fn output_length() -> usize {
     STATE.with_borrow(|state| state.buffer.len())
+}
+
+/// Takes the paths of videos and those of subtitles, all ended by a zero byte, and with an empty one
+/// in between. Returns the index of the video for each subtitle as an `i32`, or -1.
+#[unsafe(no_mangle)]
+extern "C" fn pair() -> bool {
+    call(|_, input| {
+        let input = String::from_utf8_lossy(&input);
+        let paths = |list: &str| list.split_terminator('\0').map(PathBuf::from).collect::<Vec<_>>();
+        let (videos, subtitles) = input.split_once("\0\0").ok_or("nothing to pair")?;
+        let videos = paths(videos);
+        let index = |path: &PathBuf| pairs::choose(path, &videos).map_or(-1, |i| i as i32);
+        Ok(paths(subtitles).iter().map(index).flat_map(i32::to_le_bytes).collect())
+    })
 }
 
 /// Takes the extension of a video of `size` bytes and returns its seconds as an `f64`, followed by

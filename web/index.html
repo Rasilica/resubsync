@@ -9,8 +9,25 @@
       content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; style-src 'self'; img-src data:; base-uri 'none'; form-action 'none'"
     />
     <meta name="referrer" content="no-referrer" />
-    <title>resubsync</title>
-    <meta name="description" content="Fix out-of-sync subtitles in your browser. Nothing is uploaded." />
+    <title>Fix out-of-sync subtitles in your browser | resubsync</title>
+    <meta
+      name="description"
+      content="Add a video and its subtitle and get the subtitle back in sync. Free, nothing to install, and no file leaves your device."
+    />
+    <link rel="canonical" href="https://rasilica.github.io/resubsync/" />
+    <link rel="alternate" hreflang="x-default" href="https://rasilica.github.io/resubsync/" />
+    <link rel="alternate" hreflang="ko" href="https://rasilica.github.io/resubsync/ko/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://rasilica.github.io/resubsync/" />
+    <meta property="og:title" content="Fix out-of-sync subtitles in your browser | resubsync" />
+    <meta
+      property="og:description"
+      content="Add a video and its subtitle and get the subtitle back in sync. Free, nothing to install, and no file leaves your device."
+    />
+    <meta property="og:image" content="https://rasilica.github.io/resubsync/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#123047" />
     <link
       rel="icon"
@@ -23,7 +40,7 @@
     <header>
       <span class="name">resubsync</span>
       <nav>
-        <a id="language" href="?lang=ko" hreflang="ko" lang="ko">한국어</a>
+        <a id="language" href="ko/" hreflang="ko" lang="ko">한국어</a>
         <a href="https://github.com/Rasilica/resubsync">GitHub</a>
       </nav>
     </header>
@@ -58,10 +75,11 @@
             <button id="compare" class="button" type="button" aria-pressed="false" hidden data-text="compare">
               Show how it was
             </button>
-            <button id="choose" class="button next" type="button">Choose a video and a subtitle</button>
+            <button id="choose" class="button next" type="button" data-text="choose">Choose a video and a subtitle</button>
           </div>
           <input id="files" type="file" multiple hidden />
         </div>
+        <ul id="list" hidden></ul>
         <noscript>This page needs JavaScript.</noscript>
       </section>
 

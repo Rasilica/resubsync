@@ -1,8 +1,11 @@
 // Runs the page's engine on real speech: node --test web/
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import test from "node:test";
 import { start } from "./engine.js";
+import { zip } from "./zip.js";
 
 const data = new URL("../tests/data/", import.meta.url);
 const module = new WebAssembly.Module(fs.readFileSync(new URL("resubsync.wasm", import.meta.url)));
@@ -74,6 +77,36 @@ test("moves more than 2 GB within an MP4", async () => {
   assert.ok(Math.abs(fit.offsets[0][1] + 7.3) < 0.3, JSON.stringify(fit));
 });
 
+test("finds the video for each subtitle", async () => {
+  const engine = await start(module, () => 0);
+  const videos = ["a/Show S01E01.mkv", "a/Show S01E02.mkv", "b/쇼 1화.mkv", "b/쇼 2화.mkv"];
+  const subtitles = ["a/show 1x02.srt", "b/02.smi", "a/other.srt"];
+  assert.deepEqual(engine.pair(videos, subtitles), [1, 3, -1]);
+});
+
+test("goes by the subtitle inside where nobody speaks", async () => {
+  const engine = await start(module, () => 0);
+  const cues = [...published.matchAll(/(\S+) --> (\S+)/g)]
+    .flatMap(([, ...times]) => times)
+    .map((time) => Date.parse(`1970-01-01T${time.replace(",", ".")}Z`) / 1000);
+  engine.begin({ seconds: 700, cues });
+  engine.subtitle(new TextEncoder().encode(moved(7.3)));
+  assert.equal(engine.decide(), null);
+  const silence = engine.nextPass().flatMap((window) => [window * 1250, 1250, ...Array(1250).fill(0)]);
+  engine.learn(new Float32Array(silence));
+  const fit = engine.decide();
+  assert.ok(fit.bySubtitle && Math.abs(fit.offsets[0][1] + 7.3) < 0.02, JSON.stringify(fit));
+});
+
+test("packs subtitles into an archive", async () => {
+  const files = { "한글/가.smi": "하나", "b.srt": published };
+  const packed = zip(Object.entries(files).map(([path, text]) => [path, Buffer.from(text)]));
+  const path = `${fs.mkdtempSync(`${os.tmpdir()}/zip-`)}/all.zip`;
+  fs.writeFileSync(path, Buffer.from(await packed.arrayBuffer()));
+  execFileSync("unzip", ["-tq", path]);
+  assert.equal(execFileSync("unzip", ["-p", path, "b.srt"], { encoding: "utf8" }), published);
+});
+
 test("hears speech in every container", async () => {
   for (const clip of ["mp3.avi", "aac.ts", "mp2.mpg", "surround.mp4", "extras.mkv"]) {
     const bytes = fs.readFileSync(new URL(`clips/${clip}`, data));
@@ -82,7 +115,7 @@ test("hears speech in every container", async () => {
       to.set(part);
       return part.length;
     });
-    assert.ok(engine.open(bytes.length, "") > 5, clip);
+    assert.ok(engine.open(bytes.length, "").seconds > 5, clip);
     const [, count, ...scores] = engine.listen(0);
     assert.ok(count > 300 && scores.filter((score) => score > 0.5).length > 100, clip);
   }

@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds web/resubsync.wasm and web/THIRD-PARTY.txt.
+# Builds web/resubsync.wasm, web/THIRD-PARTY.txt and the Korean page.
 # Needs the target: rustup target add wasm32-unknown-unknown
 set -e
 cd "$(dirname "$0")/.."
@@ -17,3 +17,4 @@ RUSTFLAGS="-C target-feature=+simd128" cargo rustc --release --locked --lib --cr
 cp target/wasm32-unknown-unknown/release/resubsync.wasm web/
 # Cargo does not notice a changed patch: delete target/wasm32-unknown-unknown after editing one.
 sh .github/third-party.sh "$crates" > web/THIRD-PARTY.txt
+node web/korean.js

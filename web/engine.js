@@ -23,10 +23,20 @@ export async function start(module, read) {
   }
 
   return {
-    open: (size, extension) =>
-      new Float64Array(call("open", new TextEncoder().encode(extension), size))[0],
+    /** The index of the video for each subtitle, or -1. */
+    pair(videos, subtitles) {
+      const paths = [...videos, "", ...subtitles].map((path) => `${path}\0`).join("");
+      return [...new Int32Array(call("pair", new TextEncoder().encode(paths)))];
+    },
+    /** The length of the video and the cues of a subtitle inside it. */
+    open(size, extension) {
+      const [seconds, ...cues] = new Float64Array(
+        call("open", new TextEncoder().encode(extension), size),
+      );
+      return { seconds, cues };
+    },
     listen: (window) => new Float32Array(call("listen", null, window)),
-    begin: (seconds) => void call("begin", null, seconds),
+    begin: ({ seconds, cues }) => void call("begin", new Float64Array(cues), seconds),
     nextPass: () => [...new Uint32Array(call("next_pass"))],
     learn: (runs) => void call("learn", runs),
     subtitle: (bytes) => new Float64Array(call("subtitle", bytes)),

@@ -7,14 +7,25 @@ const MOST_READERS = 8;
 
 let compiled;
 const load = async () => {
-  const response = await fetch("resubsync.wasm");
+  const response = await fetch(new URL("resubsync.wasm", import.meta.url));
   if (!response.ok) throw new Error(`resubsync.wasm: ${response.status}`);
   return WebAssembly.compile(await response.arrayBuffer());
 };
 
+/** The engine, compiled once. */
+export async function engine() {
+  compiled ??= load();
+  try {
+    return await compiled;
+  } catch (error) {
+    compiled = undefined;
+    throw error;
+  }
+}
+
 /** Calls into a worker. */
 class Remote {
-  #worker = new Worker("worker.js", { type: "module" });
+  #worker = new Worker(new URL("worker.js", import.meta.url), { type: "module" });
   #waiting = new Map();
   #last = 0;
 
@@ -58,17 +69,11 @@ export class Film {
   }
 
   async open() {
-    compiled ??= load();
-    let module;
-    try {
-      module = await compiled;
-    } catch (error) {
-      compiled = undefined;
-      throw error;
-    }
+    const module = await engine();
     await Promise.all([this.#judge, ...this.#readers].map((r) => r.call("start", module, this.file)));
-    this.seconds = await this.#readers[0].call("open");
-    await this.#judge.call("begin", this.seconds);
+    const opened = await this.#readers[0].call("open");
+    this.seconds = opened.seconds;
+    await this.#judge.call("begin", opened);
     this.scores = new Float32Array(Math.floor(this.seconds / STEP) + 1).fill(NaN);
   }
 
