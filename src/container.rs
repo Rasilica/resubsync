@@ -23,6 +23,11 @@ pub trait Container {
 
     fn seconds(&self) -> Option<f64>;
 
+    /// Start and end of each cue of the fullest subtitle inside, where the file lists them.
+    fn subtitle(&self) -> Vec<(f64, f64)> {
+        Vec::new()
+    }
+
     /// Packets of a track between two times in seconds, each with its own time.
     fn read(&mut self, track: usize, from: f64, to: f64) -> Vec<(f64, Packet)>;
 }
@@ -265,6 +270,19 @@ impl Container for Matroska {
 
     fn seconds(&self) -> Option<f64> {
         self.demuxer.duration_ns().map(|ns| ns as f64 / 1e9)
+    }
+
+    fn subtitle(&self) -> Vec<(f64, f64)> {
+        let file = self.demuxer.file();
+        let seconds = |ticks: u64| ticks as f64 * file.info.timestamp_scale as f64 / 1e9;
+        let subtitles = file.tracks.iter().filter(|t| t.kind == TrackKind::Subtitle);
+        let cues = |track: &matroska::Track| {
+            let places = file.cues.iter().flat_map(|c| c.positions.iter().map(move |p| (c, p)));
+            let own = places.filter(|(_, p)| p.track == track.number);
+            let spans = own.filter_map(|(c, p)| Some((c.time, c.time + p.duration?)));
+            spans.map(|(start, end)| (seconds(start), seconds(end))).collect::<Vec<_>>()
+        };
+        subtitles.map(cues).max_by_key(Vec::len).unwrap_or_default()
     }
 
     fn read(&mut self, track: usize, from: f64, to: f64) -> Vec<(f64, Packet)> {

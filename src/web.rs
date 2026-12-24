@@ -97,13 +97,16 @@ extern "C" fn output_length() -> usize {
     STATE.with_borrow(|state| state.buffer.len())
 }
 
-/// Takes the extension of a video of `size` bytes and returns its seconds as an `f64`.
+/// Takes the extension of a video of `size` bytes and returns its seconds as an `f64`, followed by
+/// the start and end of each cue of a subtitle inside.
 #[unsafe(no_mangle)]
 extern "C" fn open(size: f64) -> bool {
     call(|state, extension| {
         let video = || Ok(Box::new(Video { at: 0, size: size as u64 }) as Box<dyn MediaSource>);
         let source = Source::new(&video, &String::from_utf8_lossy(&extension))?;
-        Ok(state.source.insert(source).seconds.to_le_bytes().into())
+        let source = state.source.insert(source);
+        let cues = source.subtitle().into_iter().flat_map(|c| [c.0, c.1]);
+        Ok([source.seconds].into_iter().chain(cues).flat_map(f64::to_le_bytes).collect())
     })
 }
 
@@ -120,11 +123,15 @@ extern "C" fn listen(window: usize) -> bool {
     })
 }
 
-/// Begins a video of `seconds`.
+/// Begins a video of `seconds` and takes the cues that [`open`] returned.
 #[unsafe(no_mangle)]
 extern "C" fn begin(seconds: f64) -> bool {
-    call(|state, _| {
-        state.speech = Some(Speech::unread(seconds)?);
+    call(|state, input| {
+        let cues = input.as_chunks::<16>().0.iter().map(|b| {
+            let [start, end] = [0, 8].map(|i| f64::from_le_bytes(b[i..i + 8].try_into().unwrap()));
+            (start, end)
+        });
+        state.speech = Some(Speech::unread(seconds, &cues.collect::<Vec<_>>())?);
         Ok(Vec::new())
     })
 }
@@ -178,8 +185,9 @@ extern "C" fn decide() -> bool {
         });
         let doubts = fit.doubts.iter().map(|d| format!("[{},{}]", d.0, d.1));
         let json = format!(
-            r#"{{"inSync":{},"ratio":{},"offsets":[{}],"doubts":[{}]}}"#,
+            r#"{{"inSync":{},"bySubtitle":{},"ratio":{},"offsets":[{}],"doubts":[{}]}}"#,
             fit.is_in_sync(),
+            fit.by_subtitle,
             fit.ratio,
             list(offsets.collect()),
             list(doubts.collect()),

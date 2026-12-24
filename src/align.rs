@@ -53,11 +53,21 @@ pub struct Fit {
     pub doubts: Vec<(f64, f64)>,
     /// How far the best match stands out from every other shift, in standard deviations.
     pub confidence: f64,
+    /// Whether a subtitle inside the video was the measure rather than its sound.
+    pub by_subtitle: bool,
 }
 
 impl Fit {
     pub fn is_in_sync(&self) -> bool {
         self.ratio == 1. && self.offsets.iter().all(|o| o.1.is_some_and(|s| s.abs() < TOLERANCE))
+    }
+
+    /// Whether both have some shift in common.
+    fn agrees(&self, other: &Fit) -> bool {
+        let shifts = |fit: &Fit| fit.offsets.iter().filter_map(|o| o.1).collect::<Vec<_>>();
+        let theirs = shifts(other);
+        let is_shared = |s: &f64| theirs.iter().any(|t| (s - t).abs() < JUMP);
+        self.ratio == other.ratio && shifts(self).iter().any(is_shared)
     }
 }
 
@@ -70,11 +80,19 @@ pub fn decide(
     let fit = fit(&speech.scores, cues, max_offset, speech.has_more());
     // Locating a cut takes all of the audio.
     let enough = |f: &Fit| f.confidence >= ENOUGH_CONFIDENCE && f.offsets.len() == 1;
-    if speech.has_more() && !fit.as_ref().is_some_and(enough) {
-        return None;
-    }
+    let is_done = !speech.has_more() || fit.as_ref().is_some_and(enough);
     let sure = fit.filter(|f| f.confidence >= MIN_CONFIDENCE);
-    Some(sure.ok_or("no reliable match, left unchanged".into()))
+    // Where little is said, a subtitle inside the video is the better measure, unless the sound
+    // speaks against it.
+    if speech.has_begun()
+        && (!is_done || sure.is_none())
+        && let Some(inside) = &speech.inside
+        && let Some(Ok(shown)) = decide(inside, cues, max_offset)
+        && sure.as_ref().is_none_or(|heard| heard.agrees(&shown))
+    {
+        return Some(Ok(Fit { by_subtitle: true, ..shown }));
+    }
+    is_done.then(|| sure.ok_or("no reliable match, left unchanged".into()))
 }
 
 /// `speech` holds a likelihood per [`STEP`], or NaN where it is unknown. With `more` of it to come,
@@ -137,6 +155,7 @@ fn fit(speech: &[f32], cues: &[(f64, f64)], max_offset: f64, more: bool) -> Opti
         offsets: vec![(first, Some(shift as f64 * STEP))],
         doubts: Vec::new(),
         confidence,
+        by_subtitle: false,
     };
 
     let mut order: Vec<_> = cues.iter().map(|c| (steps(c, ratio), c.0)).collect();
@@ -224,6 +243,7 @@ fn level(signal: &mut [f32]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::speech::Run;
 
     /// Irregular cues over `minutes`.
     fn cues(minutes: f64, mut seed: u64) -> Vec<(f64, f64)> {
@@ -315,6 +335,32 @@ mod tests {
             let fit = decide(&speech, &cues(110., seed + 100), MAX_OFFSET);
             assert!(fit.unwrap().is_err(), "{seed}");
         }
+    }
+
+    #[test]
+    fn goes_by_the_subtitle_inside_unless_the_sound_disagrees() {
+        let truth = cues(40., 1);
+        let late: Vec<_> = truth.iter().map(|c| (c.0 + 9., c.1 + 9.)).collect();
+        // What the sound of the first part says.
+        let heard = |cues: &[(f64, f64)]| {
+            let mut speech = Speech::unread(2400., &truth).unwrap();
+            assert!(decide(&speech, &late, MAX_OFFSET).is_none());
+            let windows = speech.next_pass();
+            let all = signal(cues, 1., 160_000);
+            let window = |w: &usize| {
+                let first = w * 1250;
+                Run { first, scores: all[first..first + 1250].to_vec() }
+            };
+            speech.learn(windows.iter().map(window)).unwrap();
+            decide(&speech, &late, MAX_OFFSET).map(Result::unwrap)
+        };
+        let shift = |fit: &Fit| fit.offsets[0].1.unwrap().round();
+        let silent = heard(&[]).unwrap();
+        assert!(silent.by_subtitle && shift(&silent) == -9., "{silent:?}");
+        // The subtitle inside is five seconds late itself.
+        let early: Vec<_> = truth.iter().map(|c| (c.0 - 5., c.1 - 5.)).collect();
+        let sound = heard(&early).unwrap();
+        assert!(!sound.by_subtitle && shift(&sound) == -14., "{sound:?}");
     }
 
     #[test]

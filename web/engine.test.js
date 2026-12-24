@@ -75,7 +75,7 @@ test("moves more than 2 GB within an MP4", async () => {
 });
 
 test("hears speech in every container", async () => {
-  for (const clip of ["mp3.avi", "aac.ts", "mp2.mpg", "surround.mp4", "chapters.webm"]) {
+  for (const clip of ["mp3.avi", "aac.ts", "mp2.mpg", "surround.mp4", "extras.mkv"]) {
     const bytes = fs.readFileSync(new URL(`clips/${clip}`, data));
     const engine = await start(module, (offset, to) => {
       const part = bytes.subarray(offset, offset + to.length);

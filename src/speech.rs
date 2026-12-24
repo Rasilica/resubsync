@@ -1,6 +1,6 @@
 //! Decodes a video's audio on every core and scores each moment for speech.
 use crate::{
-    align::STEP,
+    align::{self, STEP},
     container::{self, Container},
 };
 use std::{
@@ -37,6 +37,8 @@ const MAX_SECONDS: f64 = 24. * 3600.;
 pub struct Speech {
     /// One value per [`STEP`], or NaN where it is not known yet.
     pub scores: Vec<f32>,
+    /// What a subtitle inside the video says about it.
+    pub inside: Option<Box<Speech>>,
     path: PathBuf,
     passes: &'static [usize],
     backend: Backend,
@@ -50,28 +52,42 @@ enum Backend {
 
 impl Speech {
     pub fn open(path: &Path) -> Result<Self, String> {
-        let (backend, seconds) = match Source::open(path) {
-            Ok(source) => (Backend::Native, source.seconds),
+        let (backend, seconds, subtitle) = match Source::open(path) {
+            Ok(source) => (Backend::Native, source.seconds, source.subtitle()),
             // Formats without a decoder here, such as DTS, still work when FFmpeg is installed.
             Err(reason) => {
-                (Backend::Ffmpeg, ffmpeg_duration(path).map_err(|e| format!("{reason}, {e}"))?)
+                let seconds = ffmpeg_duration(path).map_err(|e| format!("{reason}, {e}"))?;
+                (Backend::Ffmpeg, seconds, Vec::new())
             }
         };
-        Ok(Self { path: path.into(), backend, ..Self::unread(seconds)? })
+        Ok(Self { path: path.into(), backend, ..Self::unread(seconds, &subtitle)? })
     }
 
     /// Speech of a file that is read elsewhere, one pass of [`Speech::next_pass`] at a time.
-    pub fn unread(seconds: f64) -> Result<Self, String> {
+    /// `subtitle` holds the cues of one inside the file.
+    pub fn unread(seconds: f64, subtitle: &[(f64, f64)]) -> Result<Self, String> {
         if !(STEP..=MAX_SECONDS).contains(&seconds) {
             return Err("unsupported duration".into());
         }
         let scores = vec![f32::NAN; (seconds / STEP) as usize + 1];
-        Ok(Self { scores, path: PathBuf::new(), passes: &PASSES, backend: Backend::Native })
+        let inside = (!subtitle.is_empty()).then(|| Box::new(Self::shown(subtitle)));
+        Ok(Self { inside, passes: &PASSES, ..Self::known(scores) })
     }
 
     /// Speech that is known in full.
     pub fn known(scores: Vec<f32>) -> Self {
-        Self { scores, path: PathBuf::new(), passes: &[], backend: Backend::Native }
+        Self { scores, inside: None, path: PathBuf::new(), passes: &[], backend: Backend::Native }
+    }
+
+    /// Speech as the cues of a subtitle have it.
+    pub fn shown(cues: &[(f64, f64)]) -> Self {
+        let last = cues.iter().map(|c| c.1).fold(0., f64::max).min(MAX_SECONDS);
+        Self::known(align::signal(cues, 1., (last / STEP) as usize + 1))
+    }
+
+    /// Whether any part has been read.
+    pub fn has_begun(&self) -> bool {
+        self.passes.len() < PASSES.len()
     }
 
     /// Whether any part has not been read yet.
@@ -166,6 +182,11 @@ impl Source {
             }
         }
         Err(reason)
+    }
+
+    /// The cues of a subtitle inside the file.
+    pub fn subtitle(&self) -> Vec<(f64, f64)> {
+        self.container.subtitle()
     }
 
     /// Scores one window. They have to come in order, as readers do not return from the end of a
@@ -414,7 +435,7 @@ mod tests {
             scores
         };
         let truth = listen("plain.m4a");
-        for name in ["mp3.avi", "aac.ts", "mp2.mpg", "surround.mp4", "chapters.webm"] {
+        for name in ["mp3.avi", "aac.ts", "mp2.mpg", "surround.mp4", "extras.mkv"] {
             let scores = listen(name);
             assert!(scores.len().abs_diff(truth.len()) < 12, "{name}: {}", scores.len());
             let apart: f32 = truth.iter().zip(&scores).map(|(a, b)| (a - b).abs()).sum();
@@ -422,5 +443,12 @@ mod tests {
             println!("{name} {apart}");
             assert!(apart < 0.1, "{name} differs by {apart}");
         }
+    }
+    #[test]
+    fn finds_the_subtitle_inside() {
+        let clips = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/clips");
+        let cues = Source::open(&clips.join("extras.mkv")).unwrap().subtitle();
+        assert_eq!(cues, [(0.5, 1.75), (2., 5.25), (5.8, 7.)]);
+        assert!(Source::open(&clips.join("plain.m4a")).unwrap().subtitle().is_empty());
     }
 }

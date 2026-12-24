@@ -123,8 +123,7 @@ fn reference(path: &Path) -> Result<Speech, String> {
         return Speech::open(path).map_err(|e| format!("{}: {e}", path.display()));
     }
     let spans = load(path).map_err(|e| format!("{}: {e}", path.display()))?.spans();
-    let last = spans.iter().map(|s| s.1).fold(0., f64::max);
-    Ok(Speech::known(align::signal(&spans, 1., (last / align::STEP) as usize + 1)))
+    Ok(Speech::shown(&spans))
 }
 
 fn load(path: &Path) -> Result<Subtitles, String> {
@@ -145,7 +144,10 @@ fn sync(speech: &mut Speech, path: &Path, options: &Options) -> Result<String, S
         format!("{}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
     };
     let check = |d: &(f64, f64)| format!(", check {} to {}", clock(d.0), clock(d.1));
-    let checks: String = fit.doubts.iter().map(check).collect();
+    let mut checks: String = fit.doubts.iter().map(check).collect();
+    if fit.by_subtitle {
+        checks += ", going by the subtitle inside the video";
+    }
     if fit.is_in_sync() && options.output.is_none() {
         return Ok(format!("already in sync{checks}"));
     }
