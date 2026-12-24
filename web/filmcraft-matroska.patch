@@ -1,0 +1,14 @@
+filmcraft-matroska 0.9.0 stops with a panic about 4 GB before the end of a larger file on a 32-bit
+target such as wasm32. Remove this once https://github.com/storycraft-ai/filmcraft has a fix.
+
+--- a/src/demux.rs
++++ b/src/demux.rs
+@@ -180,7 +180,7 @@
+         let want_end = (pos + n as u64).min(self.len);
+         let c = &*self.cache;
+         if !(pos >= c.start && want_end <= c.start + c.buf.len() as u64) {
+-            let fill = ((self.len - pos) as usize).min(WIN);
++            let fill = (self.len - pos).min(WIN as u64) as usize;
+             let mut buf = std::mem::take(&mut self.cache.buf);
+             buf.resize(fill, 0);
+             self.src.read_at(pos, &mut buf)?;

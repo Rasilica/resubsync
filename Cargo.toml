@@ -12,10 +12,21 @@ exclude = ["/bench", "/docs", "/tests", "/web"]
 
 [dependencies]
 earshot = "2"
+filmcraft-aac = "0.9"
 filmcraft-ac3 = "0.9"
+filmcraft-avi = "0.9"
+filmcraft-matroska = "0.9"
+filmcraft-mpegts = "0.9"
 realfft = "3"
-symphonia = { version = "0.6", features = ["aac", "alac", "isomp4", "mkv", "mpa"] }
 symphonia-opus = "0.1.3"
+
+[dependencies.symphonia]
+version = "0.6"
+default-features = false
+features = [
+    "aac", "adpcm", "alac", "all-meta", "flac", "isomp4", "mpa", "ogg", "opt-simd", "pcm", "vorbis",
+    "wav",
+]
 
 [profile.release]
 lto = true

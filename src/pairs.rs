@@ -5,7 +5,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const VIDEOS: [&str; 9] = ["mkv", "mp4", "m4v", "mov", "webm", "avi", "ts", "m2ts", "wmv"];
+const VIDEOS: [&str; 14] = [
+    "mkv", "mp4", "m4v", "mov", "webm", "avi", "ts", "m2ts", "mts", "tp", "mpg", "mpeg", "vob",
+    "wmv",
+];
 const SUBTITLES: [&str; 6] = ["srt", "vtt", "ass", "ssa", "smi", "sami"];
 /// Marks files this program wrote, which are never inputs.
 pub const SYNCED: &str = "synced";

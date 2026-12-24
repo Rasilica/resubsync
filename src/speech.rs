@@ -1,7 +1,11 @@
 //! Decodes a video's audio on every core and scores each moment for speech.
-use crate::align::STEP;
+use crate::{
+    align::STEP,
+    container::{self, Container},
+};
 use std::{
     fs::File,
+    io,
     path::{Path, PathBuf},
     process::Command,
     sync::atomic::{AtomicUsize, Ordering},
@@ -12,10 +16,8 @@ use symphonia::core::{
         AudioCodecParameters, AudioDecoder,
         well_known::{CODEC_ID_AAC, CODEC_ID_AC3, CODEC_ID_EAC3, CODEC_ID_OPUS},
     },
-    formats::{FormatReader, SeekMode, SeekTo, Track, TrackType, probe::Hint},
-    io::{MediaSource, MediaSourceStream},
+    io::MediaSource,
     packet::Packet,
-    units::{Time, TimeBase},
 };
 use symphonia_opus::OpusDecoder;
 
@@ -135,32 +137,35 @@ pub struct Run {
 
 /// The audio of an open file.
 pub struct Source {
-    format: Box<dyn FormatReader>,
-    track: u32,
-    clock: TimeBase,
+    container: Box<dyn Container>,
+    track: usize,
     decoder: Decoder,
     pub seconds: f64,
 }
 
 impl Source {
     fn open(path: &Path) -> Result<Self, String> {
-        let file = File::open(path).map_err(|e| e.to_string())?;
-        Self::new(Box::new(file), path.extension().and_then(|e| e.to_str()).unwrap_or_default())
+        let file = || Ok(Box::new(File::open(path)?) as Box<dyn MediaSource>);
+        Self::new(&file, path.extension().and_then(|e| e.to_str()).unwrap_or_default())
     }
 
-    pub fn new(file: Box<dyn MediaSource>, extension: &str) -> Result<Self, String> {
-        let mut hint = Hint::new();
-        if !extension.is_empty() {
-            hint.with_extension(extension);
+    /// Takes the first audio track that can be decoded from a file that `open` opens.
+    pub fn new(
+        open: &dyn Fn() -> io::Result<Box<dyn MediaSource>>,
+        extension: &str,
+    ) -> Result<Self, String> {
+        let container = container::open(open, extension)?;
+        let mut reason = "no audio track".to_string();
+        for (track, params) in container.tracks().iter().enumerate() {
+            match Decoder::new(params) {
+                Ok(decoder) => {
+                    let seconds = container.seconds().ok_or("unknown duration")?;
+                    return Ok(Self { container, track, decoder, seconds });
+                }
+                Err(e) => reason = e,
+            }
         }
-        let stream = MediaSourceStream::new(file, Default::default());
-        let format = symphonia::default::get_probe()
-            .probe(&hint, stream, Default::default(), Default::default())
-            .map_err(|e| format!("unsupported container: {e}"))?;
-        let track = format.default_track(TrackType::Audio).ok_or("no audio track")?;
-        let clock = track.time_base.ok_or("audio track has no clock")?;
-        let seconds = duration(&*format, track, clock).ok_or("unknown duration")?;
-        Ok(Self { decoder: Decoder::new(track)?, track: track.id, clock, seconds, format })
+        Err(reason)
     }
 
     /// Scores one window. They have to come in order, as readers do not return from the end of a
@@ -168,45 +173,25 @@ impl Source {
     pub fn window(&mut self, index: usize) -> Vec<Run> {
         let start = index as f64 * WINDOW;
         let mut detector = Detector::new(start);
-        if start > 0. {
-            let Some(time) = Time::try_from_secs_f64(start - WARM_UP) else { return Vec::new() };
-            let to = SeekTo::Time { time, track_id: Some(self.track) };
-            // Audio may end before the container does.
-            if self.format.seek(SeekMode::Accurate, to).is_err() {
-                return Vec::new();
-            }
-        }
         self.decoder.reset();
-        while let Ok(Some(packet)) = self.format.next_packet() {
-            if packet.track_id != self.track {
-                continue;
-            }
-            let time = self.clock.calc_time_saturating(packet.pts).as_secs_f64();
-            if time >= start + WINDOW {
-                break;
-            }
+        for (time, packet) in
+            self.container.read(self.track, (start - WARM_UP).max(0.), start + WINDOW)
+        {
             self.decoder.decode(&packet, |rate, mono| detector.push(time, rate, mono));
         }
         detector.runs
     }
 }
 
-fn duration(format: &dyn FormatReader, track: &Track, clock: TimeBase) -> Option<f64> {
-    let own = track.duration.map(|d| clock.calc_duration_saturating(d).as_secs_f64());
-    let info = format.media_info();
-    let whole = || Some(info.time_base?.calc_duration_saturating(info.duration?).as_secs_f64());
-    own.filter(|&s| s > 0.).or_else(whole)
-}
-
 enum Decoder {
     Symphonia(Box<dyn AudioDecoder>),
     Dolby(Box<filmcraft_ac3::Decoder>),
+    /// More than two channels of AAC.
+    Surround(Box<filmcraft_aac::Decoder>),
 }
 
 impl Decoder {
-    fn new(track: &Track) -> Result<Self, String> {
-        let params = track.codec_params.as_ref().and_then(|p| p.audio());
-        let params = params.ok_or("unknown audio codec")?;
+    fn new(params: &AudioCodecParameters) -> Result<Self, String> {
         if [CODEC_ID_AC3, CODEC_ID_EAC3].contains(&params.codec) {
             return Ok(Self::Dolby(Box::new(filmcraft_ac3::Decoder::new())));
         }
@@ -214,16 +199,22 @@ impl Decoder {
             let decoder = OpusDecoder::try_new(params, &Default::default());
             return Ok(Self::Symphonia(Box::new(decoder.map_err(|e| e.to_string())?)));
         }
-        let decoder = symphonia::default::get_codecs()
-            .make_audio_decoder(&without_sbr(params), &Default::default())
-            .map_err(|_| "unsupported audio codec")?;
-        Ok(Self::Symphonia(decoder))
+        let params = without_sbr(params);
+        if let Ok(decoder) =
+            symphonia::default::get_codecs().make_audio_decoder(&params, &Default::default())
+        {
+            return Ok(Self::Symphonia(decoder));
+        }
+        let config = params.extra_data.filter(|_| params.codec == CODEC_ID_AAC);
+        let decoder = config.and_then(|c| filmcraft_aac::Decoder::new(&c).ok());
+        Ok(Self::Surround(Box::new(decoder.ok_or("unsupported audio codec")?)))
     }
 
     fn reset(&mut self) {
         match self {
             Self::Symphonia(decoder) => decoder.reset(),
             Self::Dolby(decoder) => decoder.reset(),
+            Self::Surround(decoder) => decoder.reset(),
         }
     }
 
@@ -255,6 +246,18 @@ impl Decoder {
                     }
                     data = data.get(header.frame_bytes.max(1)..).unwrap_or_default();
                 }
+            }
+            Self::Surround(decoder) => {
+                let Ok(mut planes) = decoder.decode(&packet.data) else { return };
+                let count = planes.len();
+                // AAC stores the centre first and the bass last.
+                if count > 2 {
+                    planes.swap(0, 2);
+                }
+                if count > 5 {
+                    planes.swap(3, count - 1);
+                }
+                emit(decoder.sample_rate(), &mono(&planes));
             }
         }
     }
@@ -391,4 +394,33 @@ fn ffmpeg_window(path: &Path, start: f64) -> Vec<Run> {
     let mut detector = Detector::new(start);
     detector.push(start, RATE, &samples);
     detector.runs
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The same eight seconds of speech in every container.
+    #[test]
+    fn hears_the_same_in_every_container() {
+        let listen = |name: &str| {
+            let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/clips").join(name);
+            let mut source = Source::open(&path).unwrap_or_else(|e| panic!("{name}: {e}"));
+            assert!((5.9..8.3).contains(&source.seconds), "{name}: {} s", source.seconds);
+            let runs = source.window(0);
+            assert_eq!(runs.len(), 1, "{name} has gaps");
+            let mut scores = vec![0.; runs[0].first];
+            scores.extend(&runs[0].scores);
+            scores
+        };
+        let truth = listen("plain.m4a");
+        for name in ["mp3.avi", "aac.ts", "mp2.mpg", "surround.mp4", "chapters.webm"] {
+            let scores = listen(name);
+            assert!(scores.len().abs_diff(truth.len()) < 12, "{name}: {}", scores.len());
+            let apart: f32 = truth.iter().zip(&scores).map(|(a, b)| (a - b).abs()).sum();
+            let apart = apart / truth.len() as f32;
+            println!("{name} {apart}");
+            assert!(apart < 0.1, "{name} differs by {apart}");
+        }
+    }
 }

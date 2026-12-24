@@ -101,8 +101,8 @@ extern "C" fn output_length() -> usize {
 #[unsafe(no_mangle)]
 extern "C" fn open(size: f64) -> bool {
     call(|state, extension| {
-        let video = Video { at: 0, size: size as u64 };
-        let source = Source::new(Box::new(video), &String::from_utf8_lossy(&extension))?;
+        let video = || Ok(Box::new(Video { at: 0, size: size as u64 }) as Box<dyn MediaSource>);
+        let source = Source::new(&video, &String::from_utf8_lossy(&extension))?;
         Ok(state.source.insert(source).seconds.to_le_bytes().into())
     })
 }

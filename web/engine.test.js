@@ -14,14 +14,26 @@ const moved = (seconds) =>
     stamp(Date.parse(`1970-01-01T${time.replace(",", ".")}Z`) + seconds * 1000),
   );
 
-/** Zeros follow the video when `size` is more than its own. */
-async function sync(video, text, size) {
-  const bytes = fs.readFileSync(new URL(video, data));
+/** @param gap adds that many empty bytes at byte `at`, as in a long film */
+async function sync(video, text, { bytes = fs.readFileSync(new URL(video, data)), at, gap = 0 } = {}) {
+  const free = Buffer.from([0, 0, 0, 1, ...Buffer.from("free"), 0, 0, 0, 0, 0, 0, 0, 0]);
+  free.writeBigUInt64BE(BigInt(gap), 8);
+  const parts = [
+    [bytes.subarray(0, at), 0],
+    [free, at],
+    [bytes.subarray(at), at + gap],
+  ];
+  const size = bytes.length + gap;
   const engine = await start(module, (offset, to) => {
-    to.fill(0).set(bytes.subarray(offset, offset + to.length));
-    return Math.min(to.length, (size ?? bytes.length) - offset);
+    to.fill(0);
+    for (const [part, from] of gap ? parts : [[bytes, 0]]) {
+      const start = Math.max(offset, from);
+      const end = Math.min(offset + to.length, from + part.length);
+      if (start < end) to.set(part.subarray(start - from, end - from), start - offset);
+    }
+    return Math.max(0, Math.min(to.length, size - offset));
   });
-  const open = () => engine.open(size ?? bytes.length, video.split(".").pop());
+  const open = () => engine.open(size, video.split(".").pop());
   engine.begin(open());
   engine.subtitle(new TextEncoder().encode(text));
   for (;;) {
@@ -43,9 +55,37 @@ for (const video of ["tears-of-steel.m4a", "tears-of-steel.webm"]) {
   });
 }
 
-test("reads a video of more than 4 GB", async () => {
-  const { fit } = await sync("tears-of-steel.webm", moved(7.3), 5e9);
+test("reads a WebM of more than 4 GB", async () => {
+  // The place 4 GB before the end lies in the middle of the sound.
+  const at = fs.statSync(new URL("tears-of-steel.webm", data)).size;
+  const { fit } = await sync("tears-of-steel.webm", moved(7.3), { at, gap: 2 ** 32 - at / 2 });
   assert.ok(Math.abs(fit.offsets[0][1] + 7.3) < 0.3, JSON.stringify(fit));
+});
+
+test("moves more than 2 GB within an MP4", async () => {
+  const gap = 2_500_000_000;
+  const bytes = fs.readFileSync(new URL("tears-of-steel.m4a", data));
+  const table = bytes.indexOf("stco") + 8;
+  for (let i = 1; i <= bytes.readUInt32BE(table); i++) {
+    bytes.writeUInt32BE(bytes.readUInt32BE(table + 4 * i) + gap, table + 4 * i);
+  }
+  const at = bytes.readUInt32BE(0);
+  const { fit } = await sync("tears-of-steel.m4a", moved(7.3), { bytes, at, gap });
+  assert.ok(Math.abs(fit.offsets[0][1] + 7.3) < 0.3, JSON.stringify(fit));
+});
+
+test("hears speech in every container", async () => {
+  for (const clip of ["mp3.avi", "aac.ts", "mp2.mpg", "surround.mp4", "chapters.webm"]) {
+    const bytes = fs.readFileSync(new URL(`clips/${clip}`, data));
+    const engine = await start(module, (offset, to) => {
+      const part = bytes.subarray(offset, offset + to.length);
+      to.set(part);
+      return part.length;
+    });
+    assert.ok(engine.open(bytes.length, "") > 5, clip);
+    const [, count, ...scores] = engine.listen(0);
+    assert.ok(count > 300 && scores.filter((score) => score > 0.5).length > 100, clip);
+  }
 });
 
 test("leaves a subtitle that is in sync alone", async () => {

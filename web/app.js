@@ -4,7 +4,7 @@ import { Strip } from "./strip.js";
 import { explain, language, text } from "./text.js";
 
 const SUBTITLES = /\.(srt|smi|sami|ass|ssa|vtt)$/i;
-const VIDEOS = /\.(mkv|mka|webm|mp4|m4v|m4a|mov|avi|ts|m2ts|wmv|mp3|flac|ogg|wav)$/i;
+const VIDEOS = /\.(mkv|mka|webm|mp4|m4v|m4a|mov|avi|ts|m2ts|mts|tp|mpe?g|vob|wmv|mp3|flac|ogg|wav)$/i;
 /** Seconds of video to show at once. */
 const VIEW = 60;
 
