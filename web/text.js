@@ -60,12 +60,12 @@ const en = {
   noCues: "No times were found in this subtitle. It should be an SRT, SMI, ASS, SSA or VTT file.",
   badContainer: "This file cannot be read as a video. It should be an undamaged MKV, WebM, MP4, MOV, AVI, TS or MPG file.",
   badCodec:
-    "The sound of this video is in a format that cannot be read here, such as DTS or TrueHD. The command line program can read it when FFmpeg is installed.",
+    "The sound of this video is in a format that cannot be read here, such as WMA. The command line program can read it when FFmpeg is installed.",
   noSound: "There is no sound to listen to in this video.",
   oldBrowser: "This browser is too old for this page. Please update it or try another one.",
   broken: (reason) => `Reading stopped before the end. The file may be damaged. (${reason})`,
   facts: [
-    ["Videos", "MKV, WebM, MP4, MOV, AVI, TS, M2TS and MPG of any size, with AAC, AC-3, E-AC-3, Opus, MP3, MP2, FLAC, Vorbis, ALAC or PCM sound."],
+    ["Videos", "MKV, WebM, MP4, MOV, AVI, TS, M2TS and MPG of any size, with AAC, AC-3, E-AC-3, DTS, TrueHD, Opus, MP3, MP2, FLAC, Vorbis, ALAC or PCM sound."],
     ["Subtitles", "SRT, SMI, ASS, SSA and VTT. Only the times change. The text can be in any language."],
     [
       "What it corrects",
@@ -150,12 +150,12 @@ const ko = {
   noCues: "이 자막에서 시간 정보를 찾지 못했습니다. SRT, SMI, ASS, SSA, VTT 파일인지 확인해 주세요.",
   badContainer: "이 파일은 영상으로 읽을 수 없습니다. 손상되지 않은 MKV, WebM, MP4, MOV, AVI, TS, MPG 파일인지 확인해 주세요.",
   badCodec:
-    "DTS나 TrueHD처럼 이 페이지에서 읽을 수 없는 형식의 소리가 들어 있습니다. FFmpeg를 설치하고 명령줄 프로그램을 쓰면 읽을 수 있습니다.",
+    "WMA처럼 이 페이지에서 읽을 수 없는 형식의 소리가 들어 있습니다. FFmpeg를 설치하고 명령줄 프로그램을 쓰면 읽을 수 있습니다.",
   noSound: "이 영상에는 들을 수 있는 소리가 없습니다.",
   oldBrowser: "브라우저가 오래되어 이 페이지를 쓸 수 없습니다. 브라우저를 업데이트하거나 다른 브라우저를 써 주세요.",
   broken: (reason) => `영상을 읽다가 멈췄습니다. 파일이 손상되었을 수 있습니다. (${reason})`,
   facts: [
-    ["영상", "MKV, WebM, MP4, MOV, AVI, TS, M2TS, MPG를 크기 제한 없이 읽습니다. 소리는 AAC, AC-3, E-AC-3, Opus, MP3, MP2, FLAC, Vorbis, ALAC, PCM을 읽습니다."],
+    ["영상", "MKV, WebM, MP4, MOV, AVI, TS, M2TS, MPG를 크기 제한 없이 읽습니다. 소리는 AAC, AC-3, E-AC-3, DTS, TrueHD, Opus, MP3, MP2, FLAC, Vorbis, ALAC, PCM을 읽습니다."],
     ["자막", "SRT, SMI, ASS, SSA, VTT를 읽습니다. 시간만 바꾸고 내용은 그대로 둡니다. 자막과 영상의 언어가 달라도 됩니다."],
     [
       "고칠 수 있는 자막",

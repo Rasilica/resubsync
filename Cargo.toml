@@ -17,8 +17,10 @@ filmcraft-ac3 = "0.9"
 filmcraft-avi = "0.9"
 filmcraft-matroska = "0.9"
 filmcraft-mpegts = "0.9"
+oxideav-dts = { version = "0.0.4", default-features = false }
 realfft = "3"
 symphonia-opus = "0.1.3"
+truehd = { version = "0.9", default-features = false }
 
 [dependencies.symphonia]
 version = "0.6"

@@ -7,10 +7,10 @@ match it, for one file or a whole library.
 
 ![Subtitles that are seven seconds late slide under the speech they belong to](docs/demo.gif)
 
-**[Try it in your browser](https://rasilica.github.io/resubsync/)**, with nothing to install. The page reads the video on
-your own device and uploads nothing.
+**[Try it in your browser](https://rasilica.github.io/resubsync/)**, with nothing to install. The page reads
+the videos on your own device and uploads nothing. It takes one video or a whole series.
 
-Or as a program, for whole folders and scripts:
+Or as a program, for whole libraries and scripts:
 
 ```console
 $ resubsync movie.mkv movie.srt     # writes movie.synced.srt
@@ -105,17 +105,17 @@ resubsync [options] FOLDER...
 A subtitle that is already in sync, in any language, can take the place of `VIDEO`.
 
 In a folder, subtitles are matched to videos with the same name or episode number (`S01E02`,
-`1x02`), or to the only video there. Subfolders are included.
+`1x02`, `Show - 02`), or to the only video there. Subfolders are included.
 
 The exit code is 0 when every subtitle is in sync, 1 when any was left out and 2 for wrong usage.
 
 | | |
 |---|---|
 | Subtitles | SRT, WebVTT, ASS, SSA, SMI (SAMI, since 0.2.0). Only the times change. UTF-16 is written as UTF-8. |
-| Built in | MKV, WebM, MP4 and MOV with AAC, Opus, AC-3, E-AC-3, MP3, FLAC, Vorbis, ALAC or PCM |
-| With FFmpeg installed | DTS, TrueHD, AVI, TS, WebM with chapters and whatever else it reads |
+| Built in | MKV, WebM, MP4, MOV, AVI, TS, M2TS, MPG and VOB with AAC, AC-3, E-AC-3, DTS, TrueHD, Opus, MP3, MP2, FLAC, Vorbis, ALAC or PCM |
+| With FFmpeg installed | WMV, FLV and whatever else it reads |
 
-The web page takes one video and one subtitle at a time and reads only the built-in formats.
+The web page reads only the built-in formats.
 
 ## Limits
 
@@ -131,10 +131,11 @@ The web page takes one video and one subtitle at a time and reads only the built
 - Lines from a scene that the video lacks stay in the file but are shown for only a millisecond. A
   few lines next to the cut may be hidden by mistake or stay visible.
 - Clips under about ten minutes are often refused, as there is too little speech to be sure. In
-  tests half of the 5-minute clips and most of the 3-minute clips were.
+  tests half of the 5-minute clips and most of the 3-minute clips were. A subtitle inside an MKV
+  helps, in any language: with one, 24 of 34 clips of 3 minutes were repaired instead of 11.
 - A wrong match is unlikely but possible. Of 11,837 subtitles of other videos, tried with at least
   8 minutes of audio, one was accepted.
-- Only the default audio track is used.
+- Only one audio track is used: the default one, or else the first that can be read.
 
 ## How it works
 
@@ -143,7 +144,8 @@ The web page takes one video and one subtitle at a time and reads only the built
    [earshot](https://crates.io/crates/earshot).
 3. Compare the scores with the times subtitles are on screen, for every shift and frame rate at
    once, by FFT cross-correlation.
-4. Stop when one position stands out. Otherwise read the next sixth.
+4. Stop when one position stands out. Otherwise try the times of a subtitle inside the video, if
+   there is one and the voices do not contradict it, and read the next sixth.
 5. If a part of the film seems to fit better elsewhere, read all of it and find the best sequence of
    shifts, where every change has to earn its place.
 

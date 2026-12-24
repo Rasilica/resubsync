@@ -3,9 +3,10 @@ use crate::{
     align::{self, STEP},
     container::{self, Container},
 };
+use oxideav_dts::{AudioCodingHeader, CoreStreamDecoder};
 use std::{
     fs::File,
-    io,
+    io, mem,
     path::{Path, PathBuf},
     process::Command,
     sync::atomic::{AtomicUsize, Ordering},
@@ -14,12 +15,15 @@ use std::{
 use symphonia::core::{
     codecs::audio::{
         AudioCodecParameters, AudioDecoder,
-        well_known::{CODEC_ID_AAC, CODEC_ID_AC3, CODEC_ID_EAC3, CODEC_ID_OPUS},
+        well_known::{
+            CODEC_ID_AAC, CODEC_ID_AC3, CODEC_ID_DCA, CODEC_ID_EAC3, CODEC_ID_OPUS, CODEC_ID_TRUEHD,
+        },
     },
     io::MediaSource,
     packet::Packet,
 };
 use symphonia_opus::OpusDecoder;
+use truehd::process::stream::StreamDecoder;
 
 /// Input rate and samples per score of the voice detector. Their quotient is [`STEP`].
 const RATE: u32 = 16_000;
@@ -54,7 +58,7 @@ impl Speech {
     pub fn open(path: &Path) -> Result<Self, String> {
         let (backend, seconds, subtitle) = match Source::open(path) {
             Ok(source) => (Backend::Native, source.seconds, source.subtitle()),
-            // Formats without a decoder here, such as DTS, still work when FFmpeg is installed.
+            // Formats without a decoder here, such as WMA, still work when FFmpeg is installed.
             Err(reason) => {
                 let seconds = ffmpeg_duration(path).map_err(|e| format!("{reason}, {e}"))?;
                 (Backend::Ffmpeg, seconds, Vec::new())
@@ -209,12 +213,22 @@ enum Decoder {
     Dolby(Box<filmcraft_ac3::Decoder>),
     /// More than two channels of AAC.
     Surround(Box<filmcraft_aac::Decoder>),
+    Dts(Dts),
+    TrueHd(Box<StreamDecoder>),
 }
 
 impl Decoder {
     fn new(params: &AudioCodecParameters) -> Result<Self, String> {
         if [CODEC_ID_AC3, CODEC_ID_EAC3].contains(&params.codec) {
             return Ok(Self::Dolby(Box::new(filmcraft_ac3::Decoder::new())));
+        }
+        if params.codec == CODEC_ID_DCA {
+            return Ok(Self::Dts(Dts::default()));
+        }
+        if params.codec == CODEC_ID_TRUEHD {
+            // The mix for up to six channels.
+            let decoder = StreamDecoder::for_presentation(1).map_err(|e| e.to_string())?;
+            return Ok(Self::TrueHd(Box::new(decoder)));
         }
         if params.codec == CODEC_ID_OPUS {
             let decoder = OpusDecoder::try_new(params, &Default::default());
@@ -236,6 +250,8 @@ impl Decoder {
             Self::Symphonia(decoder) => decoder.reset(),
             Self::Dolby(decoder) => decoder.reset(),
             Self::Surround(decoder) => decoder.reset(),
+            Self::Dts(decoder) => *decoder = Dts::default(),
+            Self::TrueHd(decoder) => decoder.reset(),
         }
     }
 
@@ -259,14 +275,17 @@ impl Decoder {
             }
             Self::Dolby(decoder) => {
                 let mut data = &packet.data[..];
+                let (mut rate, mut samples) = (0, Vec::new());
                 while let Ok(header) = filmcraft_ac3::parse_header(data) {
                     if let Ok(frame) = decoder.decode(data)
                         && header.is_primary()
                     {
-                        emit(header.sample_rate, &mono(&frame.channels));
+                        rate = header.sample_rate;
+                        samples.extend(mono(&frame.channels));
                     }
                     data = data.get(header.frame_bytes.max(1)..).unwrap_or_default();
                 }
+                emit(rate, &samples);
             }
             Self::Surround(decoder) => {
                 let Ok(mut planes) = decoder.decode(&packet.data) else { return };
@@ -280,7 +299,69 @@ impl Decoder {
                 }
                 emit(decoder.sample_rate(), &mono(&planes));
             }
+            Self::Dts(decoder) => {
+                let (rate, samples) = decoder.decode(&packet.data);
+                emit(rate, &samples);
+            }
+            Self::TrueHd(decoder) => {
+                let Ok(frames) = decoder.push_bytes(&packet.data) else { return decoder.reset() };
+                for unit in frames.iter().flat_map(|f| f.presentations.iter()) {
+                    let unit = unit.decoded;
+                    let samples = &unit.pcm_data[..unit.sample_length];
+                    let plane =
+                        |c: usize| samples.iter().map(|s| s[c] as f32 / 8_388_608.).collect();
+                    let planes: Vec<Vec<f32>> = (0..unit.channel_count).map(plane).collect();
+                    emit(unit.sampling_frequency, &mono(&planes));
+                }
+            }
         }
+    }
+}
+
+/// Decodes the core that every kind of DTS but the rare bare Express contains.
+#[derive(Default)]
+struct Dts {
+    decoder: Option<CoreStreamDecoder>,
+    /// The start of a frame that goes on in the next packet, as on DVDs.
+    rest: Vec<u8>,
+}
+
+impl Dts {
+    fn decode(&mut self, data: &[u8]) -> (u32, Vec<f32>) {
+        let (mut rate, mut samples) = (0, Vec::new());
+        self.rest.extend_from_slice(data);
+        let data = mem::take(&mut self.rest);
+        let mut at = 0;
+        while let Some(sync) = oxideav_dts::find_next_sync(&data, at) {
+            let frame = &data[sync.offset..];
+            at = sync.offset + 1;
+            let Ok(header) = oxideav_dts::parse_frame_header(frame) else { continue };
+            let size = usize::from(header.frame_size_bytes);
+            let Some(frame) = frame.get(..size) else {
+                self.rest = frame.to_vec();
+                break;
+            };
+            let start = header.header_bit_length() as usize;
+            let audio =
+                oxideav_dts::decode_audio_coding_header_at(frame, start, header.crc_present);
+            let Ok((AudioCodingHeader { n_pchs: count, .. }, _)) = audio else { continue };
+            at = sync.offset + size;
+            let decoder = match &mut self.decoder {
+                Some(decoder) if decoder.channel_count() == count => decoder,
+                other => other.insert(CoreStreamDecoder::new(count)),
+            };
+            let Ok(planes) = decoder.decode_frame(frame, &header) else { continue };
+            let scale = |&s: &i32| s as f32 / 2_147_483_648.;
+            let mut planes: Vec<Vec<f32>> =
+                planes.iter().map(|p| p.iter().map(scale).collect()).collect();
+            // Layouts with a centre have it first.
+            if matches!(header.amode, 5 | 7 | 9) {
+                planes.swap(0, 2);
+            }
+            rate = header.sample_rate_hz().unwrap_or(0);
+            samples.extend(mono(&planes));
+        }
+        (rate, samples)
     }
 }
 
@@ -435,7 +516,9 @@ mod tests {
             scores
         };
         let truth = listen("plain.m4a");
-        for name in ["mp3.avi", "aac.ts", "mp2.mpg", "surround.mp4", "extras.mkv"] {
+        let dts = ["dts.mkv", "dts.vob"];
+        let names = ["mp3.avi", "aac.ts", "mp2.mpg", "surround.mp4", "extras.mkv", "truehd.mkv"];
+        for name in names.into_iter().chain(dts) {
             let scores = listen(name);
             assert!(scores.len().abs_diff(truth.len()) < 12, "{name}: {}", scores.len());
             let apart: f32 = truth.iter().zip(&scores).map(|(a, b)| (a - b).abs()).sum();
