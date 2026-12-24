@@ -1,12 +1,4 @@
-mod align;
-mod cues;
-mod pairs;
-mod speech;
-mod split;
-
-use align::Fit;
-use cues::Subtitles;
-use speech::Speech;
+use resubsync::{align, cues::Subtitles, pairs, speech::Speech};
 use std::{
     env, fs,
     path::{Path, PathBuf},
@@ -28,13 +20,6 @@ is matched to the video with the same name or episode number.
   --max-offset SEC  largest shift to consider (default 600)
   -h, --help        show this help
   -V, --version     show the version";
-
-/// Below this the best shift does not stand out from chance.
-const MIN_CONFIDENCE: f64 = 7.;
-/// From here on, reading more of the video would not change the result.
-const ENOUGH_CONFIDENCE: f64 = 10.;
-/// Smaller corrections, in seconds, are within the accuracy of the method.
-const TOLERANCE: f64 = 0.25;
 
 struct Options {
     output: Option<PathBuf>,
@@ -85,7 +70,8 @@ fn main() -> ExitCode {
 }
 
 fn parse(args: Vec<String>) -> Result<(Options, Vec<PathBuf>), String> {
-    let mut options = Options { output: None, in_place: false, dry_run: false, max_offset: 600. };
+    let mut options =
+        Options { output: None, in_place: false, dry_run: false, max_offset: align::MAX_OFFSET };
     let mut paths = Vec::new();
     let mut args = args.into_iter();
     while let Some(arg) = args.next() {
@@ -149,24 +135,18 @@ fn sync(speech: &mut Speech, path: &Path, options: &Options) -> Result<String, S
     let subtitles = load(path)?;
     let spans = subtitles.spans();
     let fit = loop {
-        let fit = align::fit(&speech.scores, &spans, options.max_offset, speech.has_more());
-        // Locating a cut takes all of the audio.
-        let enough = |f: &Fit| f.confidence >= ENOUGH_CONFIDENCE && f.offsets.len() == 1;
-        if fit.as_ref().is_some_and(enough) || !speech.has_more() {
-            break fit.filter(|f| f.confidence >= MIN_CONFIDENCE);
+        if let Some(fit) = align::decide(speech, &spans, options.max_offset) {
+            break fit?;
         }
         speech.read_more()?;
     };
-    let fit = fit.ok_or("no reliable match, left unchanged")?;
-    let in_sync =
-        fit.ratio == 1. && fit.offsets.iter().all(|o| o.1.is_some_and(|s| s.abs() < TOLERANCE));
     let clock = |t: f64| {
         let t = t.max(0.) as u64;
         format!("{}:{:02}:{:02}", t / 3600, t / 60 % 60, t % 60)
     };
     let check = |d: &(f64, f64)| format!(", check {} to {}", clock(d.0), clock(d.1));
     let checks: String = fit.doubts.iter().map(check).collect();
-    if in_sync && options.output.is_none() {
+    if fit.is_in_sync() && options.output.is_none() {
         return Ok(format!("already in sync{checks}"));
     }
     let mut report = String::from("shifted");

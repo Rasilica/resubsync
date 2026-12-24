@@ -1,9 +1,18 @@
 //! Finds the shift and speed change that best line cues up with speech.
-use crate::split::split;
+use crate::{speech::Speech, split::split};
 use realfft::{RealFftPlanner, num_complex::Complex};
 
 /// Seconds covered by one entry of the speech signal.
 pub const STEP: f64 = 256. / 16000.;
+
+/// Largest shift to consider, in seconds, unless the user knows better.
+pub const MAX_OFFSET: f64 = 600.;
+/// Below this the best shift does not stand out from chance.
+const MIN_CONFIDENCE: f64 = 7.;
+/// From here on, reading more of the video would not change the result.
+const ENOUGH_CONFIDENCE: f64 = 10.;
+/// Smaller corrections, in seconds, are within the accuracy of the method.
+const TOLERANCE: f64 = 0.25;
 
 /// Frame rate conversions that leave subtitles running fast or slow.
 const RATIOS: [f64; 7] = [
@@ -46,9 +55,31 @@ pub struct Fit {
     pub confidence: f64,
 }
 
+impl Fit {
+    pub fn is_in_sync(&self) -> bool {
+        self.ratio == 1. && self.offsets.iter().all(|o| o.1.is_some_and(|s| s.abs() < TOLERANCE))
+    }
+}
+
+/// The match for `cues`, or nothing while it takes more speech to tell.
+pub fn decide(
+    speech: &Speech,
+    cues: &[(f64, f64)],
+    max_offset: f64,
+) -> Option<Result<Fit, String>> {
+    let fit = fit(&speech.scores, cues, max_offset, speech.has_more());
+    // Locating a cut takes all of the audio.
+    let enough = |f: &Fit| f.confidence >= ENOUGH_CONFIDENCE && f.offsets.len() == 1;
+    if speech.has_more() && !fit.as_ref().is_some_and(enough) {
+        return None;
+    }
+    let sure = fit.filter(|f| f.confidence >= MIN_CONFIDENCE);
+    Some(sure.ok_or("no reliable match, left unchanged".into()))
+}
+
 /// `speech` holds a likelihood per [`STEP`], or NaN where it is unknown. With `more` of it to come,
 /// the slightest sign of a cut is reported.
-pub fn fit(speech: &[f32], cues: &[(f64, f64)], max_offset: f64, more: bool) -> Option<Fit> {
+fn fit(speech: &[f32], cues: &[(f64, f64)], max_offset: f64, more: bool) -> Option<Fit> {
     let first = cues.iter().map(|c| c.0).fold(f64::INFINITY, f64::min);
     let last = cues.iter().map(|c| c.1).fold(0., f64::max);
     let longest = RATIOS.iter().copied().fold(0., f64::max);
@@ -126,7 +157,8 @@ pub fn fit(speech: &[f32], cues: &[(f64, f64)], max_offset: f64, more: bool) -> 
     let offsets: Vec<_> = parts.iter().map(|&(i, s)| (order[i].1, seconds(s))).collect();
     let shifts: Vec<_> = offsets.iter().filter_map(|o| o.1).collect();
     let steady = shifts.windows(2).all(|w| (w[1] - w[0]).abs() < JUMP);
-    let brief = shifts.len() as f64 * PART > last - first;
+    let shorter = (last - first).min((end - begin) as f64 * STEP);
+    let brief = shifts.len() as f64 * PART > shorter;
     let fit = if steady || brief && !more {
         whole
     } else {
@@ -274,6 +306,15 @@ mod tests {
         }
         let fit = fit(&speech, &truth, 600., false).unwrap();
         assert_eq!((fit.ratio, &fit.offsets[..]), (1., &[(truth[0].0, Some(0.))][..]));
+    }
+
+    #[test]
+    fn does_not_cut_a_film_to_pieces_for_a_clip() {
+        for seed in 0..8 {
+            let speech = Speech::known(heard(&cues(8., seed)));
+            let fit = decide(&speech, &cues(110., seed + 100), MAX_OFFSET);
+            assert!(fit.unwrap().is_err(), "{seed}");
+        }
     }
 
     #[test]

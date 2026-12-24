@@ -13,7 +13,7 @@ use symphonia::core::{
         well_known::{CODEC_ID_AAC, CODEC_ID_AC3, CODEC_ID_EAC3, CODEC_ID_OPUS},
     },
     formats::{FormatReader, SeekMode, SeekTo, Track, TrackType, probe::Hint},
-    io::MediaSourceStream,
+    io::{MediaSource, MediaSourceStream},
     packet::Packet,
     units::{Time, TimeBase},
 };
@@ -55,11 +55,16 @@ impl Speech {
                 (Backend::Ffmpeg, ffmpeg_duration(path).map_err(|e| format!("{reason}, {e}"))?)
             }
         };
+        Ok(Self { path: path.into(), backend, ..Self::unread(seconds)? })
+    }
+
+    /// Speech of a file that is read elsewhere, one pass of [`Speech::next_pass`] at a time.
+    pub fn unread(seconds: f64) -> Result<Self, String> {
         if !(STEP..=MAX_SECONDS).contains(&seconds) {
             return Err("unsupported duration".into());
         }
         let scores = vec![f32::NAN; (seconds / STEP) as usize + 1];
-        Ok(Self { scores, path: path.into(), passes: &PASSES, backend })
+        Ok(Self { scores, path: PathBuf::new(), passes: &PASSES, backend: Backend::Native })
     }
 
     /// Speech that is known in full.
@@ -72,12 +77,29 @@ impl Speech {
         !self.passes.is_empty()
     }
 
-    /// Reads the next sixth on every core.
-    pub fn read_more(&mut self) -> Result<(), String> {
-        let Some((&pass, rest)) = self.passes.split_first() else { return Ok(()) };
+    /// The windows that make up the next sixth.
+    pub fn next_pass(&mut self) -> Vec<usize> {
+        let Some((&pass, rest)) = self.passes.split_first() else { return Vec::new() };
         self.passes = rest;
         let count = (self.scores.len() as f64 * STEP / WINDOW).ceil() as usize;
-        let windows: Vec<_> = (pass..count).step_by(PASSES.len()).collect();
+        (pass..count).step_by(PASSES.len()).collect()
+    }
+
+    /// Takes in the scores of a whole pass.
+    pub fn learn(&mut self, runs: impl IntoIterator<Item = Run>) -> Result<(), String> {
+        for run in runs {
+            let known = self.scores.iter_mut().skip(run.first).zip(run.scores);
+            known.for_each(|(score, new)| *score = new);
+        }
+        if self.passes.is_empty() && self.scores.iter().all(|s| s.is_nan()) {
+            return Err("no audio could be decoded".into());
+        }
+        Ok(())
+    }
+
+    /// Reads the next sixth on every core.
+    pub fn read_more(&mut self) -> Result<(), String> {
+        let windows = self.next_pass();
         let next = AtomicUsize::new(0);
         let work = || {
             let mut source = match self.backend {
@@ -86,10 +108,9 @@ impl Speech {
             };
             let mut runs = Vec::new();
             while let Some(&window) = windows.get(next.fetch_add(1, Ordering::Relaxed)) {
-                let start = window as f64 * WINDOW;
                 runs.extend(match &mut source {
-                    Some(source) => source.window(start),
-                    None => ffmpeg_window(&self.path, start),
+                    Some(source) => source.window(window),
+                    None => ffmpeg_window(&self.path, window as f64 * WINDOW),
                 });
             }
             Ok(runs)
@@ -102,39 +123,37 @@ impl Speech {
             };
             workers.into_iter().map(join).collect::<Result<Vec<_>, _>>()
         })?;
-        for run in runs.into_iter().flatten() {
-            let known = self.scores.iter_mut().skip(run.first).zip(run.scores);
-            known.for_each(|(score, new)| *score = new);
-        }
-        if self.passes.is_empty() && self.scores.iter().all(|s| s.is_nan()) {
-            return Err("no audio could be decoded".into());
-        }
-        Ok(())
+        self.learn(runs.into_iter().flatten())
     }
 }
 
 /// Consecutive scores starting at step `first`.
-struct Run {
-    first: usize,
-    scores: Vec<f32>,
+pub struct Run {
+    pub first: usize,
+    pub scores: Vec<f32>,
 }
 
-struct Source {
+/// The audio of an open file.
+pub struct Source {
     format: Box<dyn FormatReader>,
     track: u32,
     clock: TimeBase,
     decoder: Decoder,
-    seconds: f64,
+    pub seconds: f64,
 }
 
 impl Source {
     fn open(path: &Path) -> Result<Self, String> {
         let file = File::open(path).map_err(|e| e.to_string())?;
+        Self::new(Box::new(file), path.extension().and_then(|e| e.to_str()).unwrap_or_default())
+    }
+
+    pub fn new(file: Box<dyn MediaSource>, extension: &str) -> Result<Self, String> {
         let mut hint = Hint::new();
-        if let Some(extension) = path.extension().and_then(|e| e.to_str()) {
+        if !extension.is_empty() {
             hint.with_extension(extension);
         }
-        let stream = MediaSourceStream::new(Box::new(file), Default::default());
+        let stream = MediaSourceStream::new(file, Default::default());
         let format = symphonia::default::get_probe()
             .probe(&hint, stream, Default::default(), Default::default())
             .map_err(|e| format!("unsupported container: {e}"))?;
@@ -144,8 +163,10 @@ impl Source {
         Ok(Self { decoder: Decoder::new(track)?, track: track.id, clock, seconds, format })
     }
 
-    /// Scores the window that begins at `start` seconds. Damaged parts are left out.
-    fn window(&mut self, start: f64) -> Vec<Run> {
+    /// Scores one window. They have to come in order, as readers do not return from the end of a
+    /// file. Damaged parts are left out.
+    pub fn window(&mut self, index: usize) -> Vec<Run> {
+        let start = index as f64 * WINDOW;
         let mut detector = Detector::new(start);
         if start > 0. {
             let Some(time) = Time::try_from_secs_f64(start - WARM_UP) else { return Vec::new() };
